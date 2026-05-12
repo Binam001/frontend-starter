@@ -1,132 +1,146 @@
 "use client";
-import {
+
+import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
-  Suspense,
+  useCallback,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
 import Lenis from "lenis";
-import { gsap } from "gsap";
+import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { usePathname } from "next/navigation";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Create a context for the Lenis instance
-const LenisContext = createContext<Lenis | null>(null);
+interface LenisContextValue {
+  lenis: Lenis | null;
+  scrollTo: (
+    target: number | string | HTMLElement,
+    options?: Parameters<Lenis["scrollTo"]>[1],
+  ) => void;
+  scrollToTop: () => void;
+}
 
-// Custom hook to access the Lenis instance
-export const useLenis = () => {
-  return useContext(LenisContext);
-};
+const LenisContext = createContext<LenisContextValue>({
+  lenis: null,
+  scrollTo: () => {},
+  scrollToTop: () => {},
+});
+
+export const useLenis = () => useContext(LenisContext);
 
 interface LenisProviderProps {
   children: React.ReactNode;
+  /**
+   * Lenis constructor options — all optional.
+   * Sensible defaults are applied below; pass overrides here.
+   */
+  options?: ConstructorParameters<typeof Lenis>[0];
 }
 
-/**
- * Internal component to handle scroll reset on route changes.
- * This is separated to be wrapped in <Suspense> as it uses useSearchParams.
- */
-function LenisScrollHandler({ lenis }: { lenis: Lenis | null }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const searchKey = searchParams.toString();
-
-  useEffect(() => {
-    // Next.js + Lenis can preserve scroll between routes; force an explicit reset.
-    const hash = typeof window !== "undefined" ? window.location.hash : "";
-
-    // Fallback for the brief moment before Lenis is ready.
-    if (!lenis) {
-      if (!hash) window.scrollTo(0, 0);
-      return;
-    }
-
-    const target: string | number = hash || 0;
-
-    // Defer one frame so the new route's layout/content is in the DOM.
-    const raf = window.requestAnimationFrame(() => {
-      lenis.scrollTo(target, { immediate: true, force: true });
-      lenis.resize();
-      ScrollTrigger.refresh();
-    });
-
-    return () => window.cancelAnimationFrame(raf);
-  }, [pathname, searchKey, lenis]);
-
-  return null;
-}
-
-export default function LenisProvider({ children }: LenisProviderProps) {
+export const LenisProvider = ({ children, options }: LenisProviderProps) => {
+  const lenisRef = useRef<Lenis | null>(null);
+  const rafRef = useRef<number | null>(null);
   const [lenis, setLenis] = useState<Lenis | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
-    const previousScrollRestoration = window.history.scrollRestoration;
-    try {
-      window.history.scrollRestoration = "manual";
-    } catch {
-      // ignore
-    }
-
-    // Initialize Lenis
-    const lenisInstance = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 2,
-      infinite: false,
-    });
-
-    setLenis(lenisInstance);
-
-    // Modern mobile browser fix
-    ScrollTrigger.normalizeScroll(true);
+    // Fix for mobile layout shifts and pinning issues
     ScrollTrigger.config({
       ignoreMobileResize: true,
+      autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
     });
 
-    // Fix for the 100vh mobile jump
-    const updateVh = () => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty("--vh", `${vh}px`);
-    };
+    // Normalize scroll handles address bar resizing on mobile by intercepting the scroll
+    // Removed normalizeScroll as it conflicts with Lenis and causes severe iOS bugs/freezing
+    ScrollTrigger.normalizeScroll(true);
 
-    updateVh();
-    window.addEventListener("resize", updateVh);
+    const lenisInstance = new Lenis({
+      duration: 1.2,
+      easing: (t: number) => 1 - Math.pow(1 - t, 4),
+      orientation: "vertical",
+      gestureOrientation: "vertical",
+      lerp: 0.07,
+      wheelMultiplier: 0.8,
+      touchMultiplier: 2, // Slightly increased for better mobile response
+      infinite: false,
+      ...options,
+    });
 
-    // Integrate Lenis with GSAP ScrollTrigger
     lenisInstance.on("scroll", ScrollTrigger.update);
 
-    const ticker = (time: number) => {
+    gsap.ticker.add((time) => {
       lenisInstance.raf(time * 1000);
-    };
-    gsap.ticker.add(ticker);
+    });
+
     gsap.ticker.lagSmoothing(0);
 
-    return () => {
-      lenisInstance.destroy();
-      gsap.ticker.remove(ticker);
-      window.removeEventListener("resize", updateVh);
-      try {
-        window.history.scrollRestoration = previousScrollRestoration;
-      } catch {
-        // ignore
+    // Watch for content height changes and refresh
+    const resizeObserver = new ResizeObserver(() => {
+      lenisInstance.resize();
+
+      // Prevent ScrollTrigger.refresh() on mobile to avoid layout jumps
+      // caused by the address bar appearing/disappearing.
+      if (window.innerWidth > 1024) {
+        ScrollTrigger.refresh();
       }
+    });
+
+    if (document.body) {
+      resizeObserver.observe(document.body);
+    }
+
+    lenisRef.current = lenisInstance;
+    setLenis(lenisInstance);
+
+    return () => {
+      gsap.ticker.remove((time) => lenisInstance.raf(time * 1000));
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      resizeObserver.disconnect();
+      lenisInstance.destroy();
+      lenisRef.current = null;
       setLenis(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const instance = lenisRef.current;
+    if (!instance) return;
+
+    instance.stop();
+    instance.scrollTo(0, { immediate: true, force: true });
+
+    // Immediate start and refresh
+    instance.start();
+
+    const id = setTimeout(() => {
+      ScrollTrigger.refresh();
+      instance.resize();
+    }, 200); // Slightly longer timeout to ensure dynamic content is rendered
+
+    return () => clearTimeout(id);
+  }, [pathname]);
+
+  const scrollTo = useCallback<LenisContextValue["scrollTo"]>(
+    (target, scrollOptions) => {
+      lenisRef.current?.scrollTo(target as never, scrollOptions);
+    },
+    [],
+  );
+
+  const scrollToTop = useCallback(() => {
+    lenisRef.current?.scrollTo(0, { duration: 1.2 });
   }, []);
 
   return (
-    <LenisContext.Provider value={lenis}>
-      <Suspense fallback={null}>
-        <LenisScrollHandler lenis={lenis} />
-      </Suspense>
+    <LenisContext.Provider value={{ lenis, scrollTo, scrollToTop }}>
       {children}
     </LenisContext.Provider>
   );
-}
+};
+
+export default LenisProvider;

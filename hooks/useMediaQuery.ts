@@ -15,8 +15,8 @@ export const useResponsive = () => {
   );
 
   const isMobileQuery = useMediaQuery({ maxWidth: 480 });
-  const isTabletQuery = useMediaQuery({ minWidth: 768, maxWidth: 1000 });
-  const isSmallerDeviceQuery = useMediaQuery({ maxWidth: 1000 });
+  const isTabletQuery = useMediaQuery({ minWidth: 768, maxWidth: 1024 });
+  const isSmallerDeviceQuery = useMediaQuery({ maxWidth: 1024 });
 
   // Return false during SSR to avoid hydration mismatch, then return actual values
   return useMemo(
