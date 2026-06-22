@@ -64,7 +64,7 @@ export const LenisProvider = ({ children, options }: LenisProviderProps) => {
       orientation: "vertical",
       gestureOrientation: "vertical",
       lerp: 0.07,
-      wheelMultiplier: 0.8,
+      wheelMultiplier: 1.2,
       touchMultiplier: 2, // Slightly increased for better mobile response
       infinite: false,
       ...options,
