@@ -21,15 +21,6 @@ const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const pathname = usePathname();
-  const whiteNavPages = [
-    "/contact",
-    "/product",
-    "/review",
-    "/blog",
-    "/about",
-    "/",
-  ];
-  const isWhiteNav = whiteNavPages.includes(pathname) && !isMenuOpen;
   const { isSmallerDevice } = useResponsive();
   const { scrollY } = useScroll();
 
@@ -67,25 +58,20 @@ const Navbar = () => {
         }}
         animate={hidden ? "hidden" : "visible"}
         transition={{ duration: 0.35, ease: "easeInOut" }}
-        className={`fixed top-0 left-0 w-full z-210 py-3 px-4 md:px-8 lg:px-16 xl:px-24 transition-colors duration-500 ${
-          scrolled || isMenuOpen
-            ? "bg-white/80 backdrop-blur-md"
-            : "bg-transparent"
+        className={`fixed top-0 left-0 w-full z-210 p-x py-3 transition-colors duration-500 ${
+          scrolled ? "bg-foreground/80 backdrop-blur-md" : "bg-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <div className="flex items-center justify-between">
           {/* Left: Logo */}
           <div className="w-24 flex-1 flex justify-start">
             <Link href="/" onClick={() => setIsMenuOpen(false)}>
               <Image
-                src={
-                  isWhiteNav && !scrolled ? "/temp-logo.png" : "/temp-logo.png"
-                }
-                // src={"/green-logo.png"}
-                alt="Prakriti Cosmetics Logo"
+                src="/temp-logo.png"
+                alt="Logo"
                 width={80}
                 height={10}
-                className="w-full h-auto object-contain"
+                className={`w-full h-auto object-contain ${scrolled && "invert"}`}
                 priority
               />
             </Link>
@@ -94,7 +80,7 @@ const Navbar = () => {
           {/* Center: Nav Links */}
           {!isSmallerDevice && (
             <div
-              className="hidden lg:flex items-center gap-12 px-4"
+              className="hidden lg:flex items-center gap-8 px-4"
               onMouseLeave={() => setHoveredLink(null)}
             >
               {navLinks.map((link) => {
@@ -105,9 +91,9 @@ const Navbar = () => {
                   <Link
                     key={link.name}
                     href={link.href}
-                    className={`relative text-sm uppercase tracking-[0.2em] font-bold transition-colors duration-300 py-1 ${
-                      isWhiteNav && !scrolled ? "text-white" : "text-gray-900"
-                    }`}
+                    className={`relative text-sm transition-colors duration-300 ${
+                      !scrolled ? "text-foreground" : "text-background"
+                    } ${isActive && "text-primary"}`}
                     onMouseEnter={() => setHoveredLink(link.name)}
                   >
                     <span className="relative z-10">{link.name}</span>
@@ -116,9 +102,7 @@ const Navbar = () => {
                     {(isHovered || (isActive && !hoveredLink)) && (
                       <motion.div
                         layoutId="nav-underline"
-                        className={`absolute bottom-0 left-0 right-0 h-0.5 ${
-                          isWhiteNav && !scrolled ? "bg-white" : "bg-primary"
-                        }`}
+                        className={`absolute bottom-0 left-0 right-0 h-0.5 bg-primary`}
                         initial={false}
                         transition={{
                           type: "spring",
@@ -135,58 +119,39 @@ const Navbar = () => {
 
           {/* Right: Contact Us Button / Hamburger */}
           <div className="flex-1 flex justify-end items-center">
-            {!isSmallerDevice ? (
-              <div className="flex items-center gap-4">
-                <Link href="/contact" className="hidden lg:block">
-                  <Button
-                    label="Contact Us"
-                    variant={isWhiteNav && !scrolled ? "white" : "solid"}
-                    className="text-sm! px-4! uppercase tracking-widest"
-                  />
-                </Link>
-                <AudioProvider
-                  className={`hidden lg:flex ${isWhiteNav && !scrolled ? "bg-transparent!" : "bg-transparent! border-primary!"}`}
-                  imgClassName={`${isWhiteNav && !scrolled ? "invert" : ""}`}
-                />
-              </div>
-            ) : (
-              <div className="flex items-center gap-4">
-                <AudioProvider
-                  className={`bg-transparent! border-none! ${isWhiteNav && !scrolled ? "" : ""}`}
-                  imgClassName={`${isWhiteNav && !scrolled ? "invert" : ""}`}
-                />
-                <button
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  aria-label="Toggle Menu"
-                  className={`flex flex-col gap-1.5 z-50 p-2 relative ${
-                    isWhiteNav && !scrolled ? "text-white" : "text-primary"
+            <div className="flex items-center gap-4">
+              <AudioProvider
+                className={`bg-transparent! border-none! ${!scrolled ? "" : "text-background"}`}
+              />
+              <button
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+                aria-label="Toggle Menu"
+                className={`lg:hidden flex flex-col gap-1.5 z-50 p-2 relative`}
+              >
+                <motion.span
+                  animate={
+                    isMenuOpen ? { rotate: 45, y: 8 } : { rotate: 0, y: 0 }
+                  }
+                  className={`block w-6 h-0.5 ${
+                    !scrolled ? "bg-foreground" : "bg-background"
                   }`}
-                >
-                  <motion.span
-                    animate={
-                      isMenuOpen ? { rotate: 45, y: 8 } : { rotate: 0, y: 0 }
-                    }
-                    className={`block w-6 h-0.5 ${
-                      isWhiteNav && !scrolled ? "bg-white" : "bg-primary"
-                    }`}
-                  />
-                  <motion.span
-                    animate={isMenuOpen ? { opacity: 0 } : { opacity: 1 }}
-                    className={`block w-6 h-0.5 ${
-                      isWhiteNav && !scrolled ? "bg-white" : "bg-primary"
-                    }`}
-                  />
-                  <motion.span
-                    animate={
-                      isMenuOpen ? { rotate: -45, y: -8 } : { rotate: 0, y: 0 }
-                    }
-                    className={`block w-6 h-0.5 ${
-                      isWhiteNav && !scrolled ? "bg-white" : "bg-primary"
-                    }`}
-                  />
-                </button>
-              </div>
-            )}
+                />
+                <motion.span
+                  animate={isMenuOpen ? { opacity: 0 } : { opacity: 1 }}
+                  className={`block w-6 h-0.5 ${
+                    !scrolled ? "bg-foreground" : "bg-background"
+                  }`}
+                />
+                <motion.span
+                  animate={
+                    isMenuOpen ? { rotate: -45, y: -8 } : { rotate: 0, y: 0 }
+                  }
+                  className={`block w-6 h-0.5 ${
+                    !scrolled ? "bg-foreground" : "bg-background"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       </motion.nav>
@@ -199,48 +164,30 @@ const Navbar = () => {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed inset-0 z-200 bg-white flex flex-col items-center justify-center p-8 lg:hidden"
+            className="fixed inset-0 z-200 bg-background flex flex-col p-4 lg:hidden"
           >
-            <div className="flex flex-col items-center gap-8 w-full max-w-xs">
+            <div className="flex flex-col gap-4 w-full pt-16">
               {navLinks.map((link, index) => (
                 <motion.div
                   key={link.name}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 + index * 0.1 }}
-                  className="w-full text-center"
+                  className="w-full"
                 >
                   <Link
                     href={link.href}
                     onClick={() => setIsMenuOpen(false)}
-                    className={`block text-3xl font-bold uppercase tracking-widest py-2 transition-colors ${
+                    className={`block text-2xl tracking-widest px-4 py-2 transition-colors ${
                       pathname === link.href
-                        ? "text-primary"
-                        : "text-gray-900 hover:text-primary"
+                        ? "bg-primary text-background"
+                        : "text-foreground hover:bg-primary/40 hover:text-foreground/40"
                     }`}
                   >
                     {link.name}
                   </Link>
                 </motion.div>
               ))}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 + navLinks.length * 0.1 }}
-                className="w-full"
-              >
-                <Link
-                  href="/contact"
-                  className="w-full"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <Button
-                    label="Contact Us"
-                    variant="solid"
-                    className="w-full text-lg uppercase py-4 tracking-widest"
-                  />
-                </Link>
-              </motion.div>
             </div>
           </motion.div>
         )}
